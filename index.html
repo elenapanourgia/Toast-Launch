@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Toast Launch!</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Trebuchet MS", "Arial Rounded MT Bold", sans-serif;
+      background: #fff8e9;
+      color: #493523;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 22px; }
+    .game { width: min(100%, 1000px); }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 2px 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { font-size: 34px; filter: drop-shadow(0 3px 0 #e6b866); }
+    h1 { margin: 0; font-size: clamp(22px, 4vw, 32px); letter-spacing: -.8px; }
+    .stats { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; justify-content: flex-end; }
+    .pill { border: 2px solid #efdfc4; border-radius: 999px; background: #fffdf8; padding: 8px 13px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+    .shots { letter-spacing: 2px; color: #e58b3d; }
+    button { border: 0; border-radius: 12px; background: #704b34; color: white; font: inherit; font-weight: 800; padding: 11px 16px; cursor: pointer; box-shadow: 0 3px 0 #4e3223; transition: transform .12s, background .12s; }
+    button:hover { background: #865b3c; transform: translateY(-1px); }
+    button:active { transform: translateY(2px); box-shadow: 0 1px 0 #4e3223; }
+    button.secondary { background: #f0dfc3; color: #60442d; box-shadow: 0 3px 0 #d9c29f; }
+    .stage { position: relative; overflow: hidden; border: 5px solid white; border-radius: 22px; background: #f4ead9; box-shadow: 0 12px 35px #6143211c; }
+    canvas { display: block; width: 100%; height: auto; touch-action: none; }
+    .overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; background: #49352360; }
+    .overlay[hidden] { display: none; }
+    .card { width: min(100%, 390px); border: 4px solid white; border-radius: 22px; background: #fff9ed; padding: 25px; text-align: center; box-shadow: 0 10px 0 #8e67444a; }
+    .card .emoji { font-size: 48px; line-height: 1.15; }
+    .card h2 { margin: 8px 0; font-size: 29px; }
+    .card p { margin: 8px 0 19px; line-height: 1.45; color: #70583f; }
+    .card button { min-width: 150px; }
+    .shop-card { width: min(100%, 680px); max-height: 92%; overflow: auto; }
+    .shop-balance { margin: -5px 0 14px; color: #805629; font-weight: 800; }
+    .shop-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0 0 17px; text-align: left; }
+    .shop-item { display: flex; align-items: center; gap: 10px; padding: 10px; border: 2px solid #efdfc4; border-radius: 14px; background: #fffdf8; }
+    .shop-item-icon { display: grid; width: 43px; height: 43px; flex: 0 0 43px; place-items: center; border-radius: 12px; background: #f7e7c9; font-size: 24px; }
+    .shop-item-info { min-width: 0; flex: 1; }
+    .shop-item-info strong, .shop-item-info small { display: block; }
+    .shop-item-info strong { font-size: 14px; }
+    .shop-item-info small { margin-top: 3px; color: #8a7358; font-size: 12px; }
+    .shop-item button { min-width: 0; padding: 8px 10px; font-size: 12px; }
+    .card.celebration { border-color: #ffe294; animation: celebrate-in .5s cubic-bezier(.2, 1.5, .5, 1); }
+    .reward { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 17px; padding: 11px 15px; border: 2px solid #edc768; border-radius: 16px; background: linear-gradient(135deg, #fff4c9, #ffe09a); text-align: left; }
+    .reward[hidden] { display: none; }
+    .reward-icon { display: grid; width: 52px; height: 52px; flex: 0 0 52px; place-items: center; border: 3px solid #e6b849; border-radius: 50%; background: #fff9e7; font-size: 28px; }
+    .reward strong, .reward span { display: block; }
+    .reward strong { color: #704b22; font-size: 17px; }
+    .reward span { margin-top: 3px; color: #896b36; font-size: 13px; }
+    @keyframes celebrate-in { from { opacity: 0; transform: scale(.8) rotate(-2deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+    .hint { margin: 12px 4px 0; color: #8a7358; font-size: 13px; text-align: center; }
+    @media (max-width: 650px) {
+      body { padding: 12px; }
+      header { align-items: flex-start; flex-direction: column; }
+      .stats { justify-content: flex-start; }
+      .pill { padding: 7px 10px; font-size: 12px; }
+      button { padding: 9px 12px; font-size: 13px; }
+      .stage { border-width: 3px; border-radius: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <header>
+      <div class="brand"><span class="brand-icon" aria-hidden="true">🍞</span><h1>Toast Launch!</h1></div>
+      <div class="stats" aria-live="polite">
+        <div class="pill" id="levelLabel">Level 1</div>
+        <div class="pill">🥯 Score <span id="scoreLabel">0</span></div>
+        <div class="pill">⭐ <span id="starLabel">0</span></div>
+        <div class="pill">SHOTS <span class="shots" id="shotsLabel">● ● ● ●</span></div>
+        <button class="secondary" id="shopButton" type="button">🛍️ Kitchen shop</button>
+        <button class="secondary" id="restartButton" type="button">↻ Restart level</button>
+      </div>
+    </header>
+    <section class="stage" aria-label="Toast Launch game">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="Drag toward a plate and release to launch toast"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="card">
+          <div class="emoji" id="overlayEmoji">🍞</div>
+          <h2 id="overlayTitle">Ready, set, toast!</h2>
+          <p id="overlayText">Drag from the toaster toward a plate. Aim higher to loft your toast over butter, then feed all three hungry plates!</p>
+          <div class="reward" id="rewardPanel" hidden>
+            <div class="reward-icon" id="rewardIcon">🏆</div>
+            <div><strong id="rewardName">Golden Spatula</strong><span id="rewardRank">Three-star breakfast champion</span></div>
+          </div>
+          <button id="overlayButton" type="button">Let’s launch!</button>
+        </div>
+      </div>
+      <div class="overlay" id="shopOverlay" hidden>
+        <div class="card shop-card">
+          <div class="emoji">🛍️</div>
+          <h2>Kitchen shop</h2>
+          <p>Spend your earned stars on a kitchen makeover. Items you buy stay yours!</p>
+          <div class="shop-balance">Your stars: ⭐ <strong id="shopStarLabel">0</strong></div>
+          <div class="shop-items" id="shopItems"></div>
+          <button class="secondary" id="closeShopButton" type="button">Back to game</button>
+        </div>
+      </div>
+    </section>
+    <p class="hint">20 breakfast challenges · Launch from the middle · Aim higher to sail over butter · Earn stars for kitchen upgrades!</p>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.querySelector("#gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const overlay = document.querySelector("#overlay");
+      const overlayEmoji = document.querySelector("#overlayEmoji");
+      const overlayTitle = document.querySelector("#overlayTitle");
+      const overlayText = document.querySelector("#overlayText");
+      const overlayButton = document.querySelector("#overlayButton");
+      const overlayCard = document.querySelector(".card");
+      const rewardPanel = document.querySelector("#rewardPanel");
+      const rewardIcon = document.querySelector("#rewardIcon");
+      const rewardName = document.querySelector("#rewardName");
+      const rewardRank = document.querySelector("#rewardRank");
+      const levelLabel = document.querySelector("#levelLabel");
+      const scoreLabel = document.querySelector("#scoreLabel");
+      const shotsLabel = document.querySelector("#shotsLabel");
+      const restartButton = document.querySelector("#restartButton");
+      const shopButton = document.querySelector("#shopButton");
+      const shopOverlay = document.querySelector("#shopOverlay");
+      const shopItems = document.querySelector("#shopItems");
+      const starLabel = document.querySelector("#starLabel");
+      const shopStarLabel = document.querySelector("#shopStarLabel");
+      const closeShopButton = document.querySelector("#closeShopButton");
+
+      const W = canvas.width, H = canvas.height, groundY = 462;
+      const anchor = { x: 480, y: 405 };
+      const gravity = 560;
+      const levelLayouts = [
+        { plates: [{ x: 355, y: 170 }, { x: 480, y: 125 }, { x: 605, y: 170 }], butter: [] },
+        { plates: [{ x: 330, y: 155 }, { x: 490, y: 190 }, { x: 650, y: 145 }], butter: [{ x: 397, y: 295, w: 130, h: 17 }] },
+        { plates: [{ x: 335, y: 155, axis: "x", range: 28, speed: 0.8 }, { x: 490, y: 125, axis: "y", range: 22, speed: 1 }, { x: 640, y: 165, axis: "x", range: 26, speed: 0.9 }], butter: [{ x: 370, y: 280, w: 105, h: 16 }, { x: 515, y: 245, w: 105, h: 16 }] }
+      ];
+      const formations = [
+        [[-145, 18], [0, -30], [145, 18]],
+        [[-158, -8], [-15, 42], [150, -20]],
+        [[-112, -42], [0, 35], [130, -38]],
+        [[-160, 34], [-48, -28], [120, 14]],
+        [[-132, -20], [42, 38], [158, -28]],
+        [[-164, -36], [0, -4], [135, 44]],
+        [[-120, 40], [-38, -40], [155, 4]],
+        [[-155, 2], [30, 44], [128, -42]],
+        [[-105, -34], [70, 18], [165, -12]],
+        [[-168, 28], [-20, -42], [115, 34]],
+        [[-138, -44], [38, 6], [158, 38]],
+        [[-118, 12], [-55, -38], [145, -25]],
+        [[-165, -18], [15, 42], [112, -44]],
+        [[-126, 40], [55, -32], [166, 12]],
+        [[-158, -40], [-35, 18], [135, -4]],
+        [[-110, -12], [0, 45], [168, -35]],
+        [[-170, 15], [48, -43], [125, 40]]
+      ];
+      const levelNames = [
+        "The Gentle Crumb", "Butter Slip 'n' Slide", "Plate Expectations", "The Wobbly Brunch",
+        "Eggs-tra Tricky", "The Pancake Pile-Up", "Avocado Avoidance", "The Croissant Crossing",
+        "Jam Session", "The Great Waffle Wall", "Cheese the Day", "The Omelette Orbit",
+        "Scone Cold Chaos", "The Bagel Bouncer", "Toast of the Town", "The Breakfast Maze",
+        "Pudding Panic", "The Flying Fry-Up", "Brunch at the Edge", "The Big Toast Finale"
+      ];
+      const levelJokes = [
+        "Τα πιάτα είναι πρωτάρηδες. Μην τρομάξεις τα μαχαιροπίρουνα.",
+        "Το βούτυρο γλιστράει. Το αρνείται, αλλά γλιστράει.",
+        "Τα πιάτα κινούνται. Κατηγορούν τον τρίτο καφέ.",
+        "Αυτό το brunch έχει πιο πολλές στροφές κι από καλαμάκι.",
+        "Τα αυγά ζήτησαν κράνος. Πολύ συνετά αυγά.",
+        "Οι τηγανίτες έστησαν τα εμπόδια. Οι τηγανίτες αρνούνται τα πάντα.",
+        "Το αβοκάντο λέει πως δεν είναι έτοιμο για σχέση.",
+        "Τα κρουασάν είναι μισοφέγγαρα. Η βολή σου δεν χρειάζεται να γίνει.",
+        "Η μαρμελάδα κόλλησε. Κυριολεκτικά και συναισθηματικά.",
+        "Οι βάφλες έχτισαν τοίχο και ξέχασαν γιατί.",
+        "Το τυρί νιώθει τέλεια. Το πιάτο νιώθει άδειο.",
+        "Η ομελέτα μπήκε σε τροχιά. Η NASA ζητάει συνταγή.",
+        "Το σκόουν έχει αυτοπεποίθηση για κέικ τριών κιλών.",
+        "Το κουλούρι αναπηδά. Δεν έχει άδεια κυκλοφορίας.",
+        "Το τοστ έγινε διάσημο και τώρα έχει καβαλήσει την κόρα.",
+        "Ο λαβύρινθος σχεδιάστηκε από ένα κουτάλι που ζαλίστηκε.",
+        "Το πουτίγκα επιμένει πως είναι ρόφημα. Το πιάτο διαφωνεί.",
+        "Το πρωινό πετάει. Παρακαλώ, κρατήστε το μπέικον μέσα.",
+        "Το brunch σερβιρίστηκε. Προσκλήθηκε κι η βαρύτητα.",
+        "Τελικός! Η φρυγανιέρα έκανε προπόνηση με ψωμί ολικής."
+      ];
+      const fillings = [
+        ["🥞", "🍳", "🍓"], ["🧀", "🥑", "🍩"], ["🍌", "🧇", "🍒"], ["🥓", "🍇", "🥚"],
+        ["🥯", "🍯", "🍊"], ["🍪", "🍎", "🧀"], ["🥝", "🥐", "🍳"], ["🍑", "🧇", "🥕"],
+        ["🍒", "🥞", "🥑"], ["🍋", "🍩", "🥓"], ["🍉", "🥚", "🍪"], ["🥐", "🍇", "🍯"],
+        ["🍍", "🧀", "🍌"], ["🥕", "🍒", "🥯"], ["🍎", "🍳", "🍩"], ["🥑", "🍊", "🧇"],
+        ["🍓", "🥓", "🥝"], ["🍯", "🥐", "🍉"], ["🍇", "🍪", "🥚"], ["🧇", "🍍", "🥞"]
+      ];
+      const plateQuips = ["ΧΑΨ! ΤΟ 'ΧΑΣΑ!", "ΜΠΟΥΚΙΑ! ΠΟΥ 'ΝΑΙ ΤΟ ΠΙΡΟΥΝΙ;", "ΝΟΣΤΙΜΟ! ΜΗΝ ΤΟ ΠΕΙΣ ΣΤΟ ΖΥΓΑΡΙ.", "ΚΡΑΤΣ! ΤΟ ΠΙΑΤΟ ΖΗΤΑΕΙ ΚΙ ΑΛΛΟ.", "ΩΠΑ! ΠΡΟΣΓΕΙΩΣΗ ΜΕ ΒΟΥΤΥΡΟ.", "ΤΕΛΕΙΟ! ΤΩΡΑ ΘΕΛΩ ΚΑΦΕ."];
+      for (let n = 4; n <= 20; n++) {
+        const pattern = n - 4;
+        const formation = formations[pattern];
+        const centerX = 480 + ((pattern % 3) - 1) * 8;
+        const plates = formation.map(([dx, dy], i) => ({
+          x: centerX + dx,
+          y: 150 + dy,
+          axis: (pattern + i) % 3 === 0 ? "x" : "y",
+          range: 15 + Math.min(20, pattern) * 0.9,
+          speed: 0.65 + Math.min(20, pattern) * 0.035 + i * 0.08
+        }));
+        const butter = [
+          { x: 375 + (pattern * 47) % 175, y: 300 + (pattern % 4) * 12, w: 66 + (pattern % 3) * 15, h: 15, axis: pattern % 2 ? "x" : "y", range: 8 + pattern % 4 * 3, speed: 0.7 + pattern % 4 * 0.12 }
+        ];
+        if (n >= 8) butter.push({ x: 325 + (pattern * 61) % 285, y: 235 + (pattern % 5) * 12, w: 58 + (pattern % 4) * 10, h: 14, axis: pattern % 2 ? "y" : "x", range: 12 + pattern % 3 * 6, speed: 0.8 + pattern % 4 * 0.1 });
+        if (n >= 14) butter.push({ x: 380 + (pattern * 31) % 175, y: 330, w: 54, h: 13, axis: "x", range: 25 + pattern % 3 * 8, speed: 0.8 + pattern % 4 * 0.15 });
+        levelLayouts.push({ plates, butter });
+      }
+
+      const shopCatalog = [
+        { id: "classic-toaster", type: "toaster", name: "Classic red", icon: "🍞", cost: 0, color: "#d36e52", trim: "#9d4c3b" },
+        { id: "mint-toaster", type: "toaster", name: "Mint toaster", icon: "🍞", cost: 5, color: "#58a99a", trim: "#317d73" },
+        { id: "berry-toaster", type: "toaster", name: "Berry popper", icon: "🍞", cost: 10, color: "#a85c8c", trim: "#754168" },
+        { id: "sunny-toaster", type: "toaster", name: "Sunny gold", icon: "🍞", cost: 16, color: "#e5aa3d", trim: "#a97621" },
+        { id: "classic-plate", type: "plate", name: "White china", icon: "🍽️", cost: 0, color: "#ffffff", trim: "#d4e4dc" },
+        { id: "blue-plate", type: "plate", name: "Blue rim", icon: "🍽️", cost: 4, color: "#d8eff7", trim: "#5598b4" },
+        { id: "flower-plate", type: "plate", name: "Flower power", icon: "🌼", cost: 8, color: "#ffe6b7", trim: "#e58a70" },
+        { id: "rainbow-plate", type: "plate", name: "Rainbow swirl", icon: "🌈", cost: 13, color: "#eadcff", trim: "#9570bd" }
+      ];
+      const saveKey = "toast-launch-kitchen-v1";
+      let savedGame = { stars: 0, completed: [], owned: ["classic-toaster", "classic-plate"], equipped: { toaster: "classic-toaster", plate: "classic-plate" } };
+      try {
+        const stored = JSON.parse(localStorage.getItem(saveKey) || "null");
+        if (stored && Number.isInteger(stored.stars) && Array.isArray(stored.completed) && Array.isArray(stored.owned) && stored.equipped) {
+          savedGame = { ...savedGame, ...stored };
+        }
+      } catch (error) {
+        console.warn("Could not load saved kitchen progress.", error);
+      }
+
+      let level = 1, score = 0, scoreAtLevelStart = 0, shotsLeft = 4;
+      let toast = null, dragging = false, aimPosition = { x: anchor.x, y: anchor.y };
+      let targets = [], particles = [], messages = [], scorch = [];
+      let phase = "menu", clock = 0, nextShotTimer = 0, lastTime = 0;
+      let audioContext;
+
+      function startLevel(n, preserveScore = false) {
+        level = n;
+        if (!preserveScore) scoreAtLevelStart = score;
+        shotsLeft = 4;
+        toast = null;
+        dragging = false;
+        particles = [];
+        messages = [];
+        scorch = [];
+        clock = 0;
+        nextShotTimer = 0;
+        targets = levelLayouts[level - 1].plates.map((p, i) => ({
+          ...p, food: fillings[level - 1][i], quip: plateQuips[(level + i - 1) % plateQuips.length],
+          baseX: p.x, baseY: p.y, fed: false, phase: i * 2.2
+        }));
+        for (const obstacle of levelLayouts[level - 1].butter) {
+          obstacle.baseX ??= obstacle.x;
+          obstacle.baseY ??= obstacle.y;
+          obstacle.phase ??= obstacle.baseX * 0.01;
+          obstacle.x = obstacle.baseX;
+          obstacle.y = obstacle.baseY;
+        }
+        phase = "playing";
+        overlay.hidden = true;
+        updateHUD();
+      }
+
+      function updateHUD() {
+        levelLabel.textContent = `L${level}/20 · ${levelNames[level - 1]}`;
+        scoreLabel.textContent = score;
+        starLabel.textContent = savedGame.stars;
+        shotsLabel.textContent = Array.from({ length: 4 }, (_, i) => i < shotsLeft ? "●" : "○").join(" ");
+      }
+
+      function saveGame() {
+        try {
+          localStorage.setItem(saveKey, JSON.stringify(savedGame));
+        } catch (error) {
+          console.warn("Could not save kitchen progress.", error);
+        }
+        updateHUD();
+      }
+
+      function renderShop() {
+        shopStarLabel.textContent = savedGame.stars;
+        shopItems.replaceChildren();
+        for (const item of shopCatalog) {
+          const row = document.createElement("div");
+          row.className = "shop-item";
+          const icon = document.createElement("div");
+          icon.className = "shop-item-icon";
+          icon.textContent = item.icon;
+          const info = document.createElement("div");
+          info.className = "shop-item-info";
+          const name = document.createElement("strong");
+          name.textContent = item.name;
+          const detail = document.createElement("small");
+          detail.textContent = item.cost ? `⭐ ${item.cost} stars` : "Free starter item";
+          info.append(name, detail);
+          const action = document.createElement("button");
+          const owned = savedGame.owned.includes(item.id);
+          const equipped = savedGame.equipped[item.type] === item.id;
+          action.textContent = equipped ? "Equipped" : owned ? "Equip" : `Buy ⭐${item.cost}`;
+          action.disabled = equipped || (!owned && savedGame.stars < item.cost);
+          action.classList.toggle("secondary", !action.disabled);
+          action.addEventListener("click", () => {
+            if (!savedGame.owned.includes(item.id)) {
+              if (savedGame.stars < item.cost) return;
+              savedGame.stars -= item.cost;
+              savedGame.owned.push(item.id);
+            }
+            savedGame.equipped[item.type] = item.id;
+            saveGame();
+            renderShop();
+          });
+          row.append(icon, info, action);
+          shopItems.append(row);
+        }
+      }
+
+      function openShop() {
+        renderShop();
+        shopOverlay.hidden = false;
+        phaseBeforeShop = phase;
+        phase = "shop";
+      }
+
+      let phaseBeforeShop = "playing";
+      function closeShop() {
+        shopOverlay.hidden = true;
+        phase = phaseBeforeShop;
+      }
+
+      function showOverlay(emoji, title, text, buttonText, action, reward = null) {
+        overlayEmoji.textContent = emoji;
+        overlayTitle.textContent = title;
+        overlayText.textContent = text;
+        overlayCard.classList.toggle("celebration", Boolean(reward));
+        rewardPanel.hidden = !reward;
+        if (reward) {
+          rewardIcon.textContent = reward.icon;
+          rewardName.textContent = reward.name;
+          rewardRank.textContent = reward.rank;
+        }
+        overlayButton.textContent = buttonText;
+        overlayButton.onclick = action;
+        overlay.hidden = false;
+      }
+
+      function launch() {
+        const dx = aimPosition.x - anchor.x, dy = aimPosition.y - anchor.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance < 12 || shotsLeft <= 0 || phase !== "playing") return;
+        const speed = 500 + distance * 3.2;
+        toast = {
+          x: anchor.x, y: anchor.y, r: 17,
+          vx: dx / distance * speed, vy: dy / distance * speed, angle: 0, depth: 0,
+          flightTime: 0, liftVelocity: Math.max(120, -dy / distance * 360), flightHeight: 0, bounces: 0, alive: true
+        };
+        shotsLeft--;
+        dragging = false;
+        playSound("launch");
+        updateHUD();
+      }
+
+      function playSound(kind) {
+        try {
+          audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+          if (audioContext.state === "suspended") audioContext.resume();
+          const oscillator = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          oscillator.connect(gain);
+          gain.connect(audioContext.destination);
+          oscillator.type = kind === "hit" ? "triangle" : "sine";
+          oscillator.frequency.setValueAtTime(kind === "launch" ? 260 : 620, audioContext.currentTime);
+          oscillator.frequency.exponentialRampToValueAtTime(kind === "launch" ? 110 : 900, audioContext.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.08, audioContext.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.13);
+          oscillator.start();
+          oscillator.stop(audioContext.currentTime + 0.14);
+        } catch (error) {
+          console.info("Audio is unavailable in this browser.", error);
+        }
+      }
+
+      function pointerPosition(event) {
+        const rect = canvas.getBoundingClientRect();
+        return { x: (event.clientX - rect.left) * W / rect.width, y: (event.clientY - rect.top) * H / rect.height };
+      }
+
+      canvas.addEventListener("pointerdown", event => {
+        if (phase !== "playing" || toast || shotsLeft <= 0) return;
+        const p = pointerPosition(event);
+        if (Math.hypot(p.x - anchor.x, p.y - anchor.y) < 70) {
+          dragging = true;
+          aimPosition = p;
+          canvas.setPointerCapture(event.pointerId);
+        }
+      });
+      canvas.addEventListener("pointermove", event => {
+        if (!dragging) return;
+        const p = pointerPosition(event);
+        const dx = p.x - anchor.x, dy = p.y - anchor.y;
+        const d = Math.hypot(dx, dy), max = 125;
+        const factor = d > max ? max / d : 1;
+        aimPosition = { x: anchor.x + dx * factor, y: anchor.y + dy * factor };
+      });
+      canvas.addEventListener("pointerup", () => { if (dragging) launch(); });
+      canvas.addEventListener("pointercancel", () => { dragging = false; });
+      restartButton.addEventListener("click", () => {
+        score = scoreAtLevelStart;
+        startLevel(level);
+      });
+      shopButton.addEventListener("click", openShop);
+      closeShopButton.addEventListener("click", closeShop);
+      shopOverlay.addEventListener("click", event => {
+        if (event.target === shopOverlay) closeShop();
+      });
+
+      function circleRectCollision(circle, rect) {
+        const x = Math.max(rect.x, Math.min(circle.x, rect.x + rect.w));
+        const y = Math.max(rect.y, Math.min(circle.y, rect.y + rect.h));
+        const dx = circle.x - x, dy = circle.y - y;
+        const distance = Math.hypot(dx, dy);
+        if (distance >= circle.r) return null;
+        if (distance > 0) return { nx: dx / distance, ny: dy / distance, penetration: circle.r - distance };
+
+        const edges = [
+          { distance: circle.x - rect.x, nx: -1, ny: 0 },
+          { distance: rect.x + rect.w - circle.x, nx: 1, ny: 0 },
+          { distance: circle.y - rect.y, nx: 0, ny: -1 },
+          { distance: rect.y + rect.h - circle.y, nx: 0, ny: 1 }
+        ].sort((a, b) => a.distance - b.distance);
+        return { ...edges[0], penetration: circle.r + edges[0].distance };
+      }
+
+      function burst(x, y, color, count = 12) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2, speed = 45 + Math.random() * 170;
+          particles.push({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 45, life: 0.45 + Math.random() * 0.4, maxLife: 0.85, size: 3 + Math.random() * 5, color });
+        }
+      }
+
+      function addMessage(x, y, text, color) {
+        messages.push({ x, y, text, color, life: 1.05 });
+      }
+
+      function feed(target) {
+        if (target.fed) return;
+        target.fed = true;
+        score += 100;
+        updateHUD();
+        burst(target.x, target.y, "#ffc65c", 18);
+        addMessage(target.x, target.y - 46, target.quip, "#e77e42");
+        playSound("hit");
+        if (targets.every(t => t.fed)) {
+          const bonus = shotsLeft * 50;
+          score += bonus;
+          const alreadyCompleted = savedGame.completed.includes(level);
+          const starsEarned = shotsLeft >= 2 ? 3 : shotsLeft === 1 ? 2 : 1;
+          if (!alreadyCompleted) {
+            savedGame.stars += starsEarned;
+            savedGame.completed.push(level);
+            saveGame();
+          }
+          scoreAtLevelStart = score;
+          updateHUD();
+          phase = "overlay";
+          const starText = alreadyCompleted ? "No extra stars this time; this level has already paid out." : `You earned ${starsEarned} kitchen star${starsEarned === 1 ? "" : "s"}!`;
+          const completeText = `${levelNames[level - 1]} complete! ${levelJokes[level - 1]} +${bonus} bonus points for ${shotsLeft} leftover shot${shotsLeft === 1 ? "" : "s"}. ${starText}`;
+          if (level < 20) {
+            showOverlay("🥞", `Level ${level}: ${levelNames[level - 1]}!`, completeText, "Next level →", () => startLevel(level + 1));
+          } else {
+            const reward = score >= 6600
+              ? { icon: "🍳", name: "Golden Spatula", rank: "Three-star breakfast champion" }
+              : score >= 6000
+                ? { icon: "🥇", name: "Silver Chef Medal", rank: "Two-star breakfast pro" }
+                : { icon: "🥄", name: "Toast Tamer Badge", rank: "20-level kitchen graduate" };
+            showOverlay("✨", "Breakfast champion!", `${completeText} Your final score: ${score}. You conquered all 20 levels and earned:`, "Play again", () => { score = 0; scoreAtLevelStart = 0; startLevel(1); }, reward);
+          }
+        }
+      }
+
+      function step(dt) {
+        clock += dt;
+        for (const target of targets) {
+          if (!target.axis || target.fed) continue;
+          const offset = Math.sin(clock * target.speed + target.phase) * target.range;
+          target.x = target.baseX + (target.axis === "x" ? offset : 0);
+          target.y = target.baseY + (target.axis === "y" ? offset : 0);
+        }
+        for (const obstacle of levelLayouts[level - 1].butter) {
+          if (!obstacle.axis) continue;
+          const offset = Math.sin(clock * obstacle.speed + obstacle.phase) * obstacle.range;
+          obstacle.x = obstacle.baseX + (obstacle.axis === "x" ? offset : 0);
+          obstacle.y = obstacle.baseY + (obstacle.axis === "y" ? offset : 0);
+        }
+
+        if (toast?.alive) {
+          // Substeps keep fast toast from tunneling through small targets and obstacles.
+          const steps = Math.max(1, Math.ceil(Math.hypot(toast.vx, toast.vy) * dt / 9));
+          const subDt = dt / steps;
+          for (let i = 0; i < steps && toast?.alive; i++) {
+            toast.vy += gravity * subDt;
+            toast.x += toast.vx * subDt;
+            toast.y += toast.vy * subDt;
+            toast.angle += 17 * subDt;
+            toast.depth = Math.min(300, toast.depth + 220 * subDt);
+            toast.flightTime += subDt;
+            toast.flightHeight = Math.max(0, toast.liftVelocity * toast.flightTime - 0.5 * 860 * toast.flightTime ** 2);
+            const perspective = Math.max(0.58, 1 - toast.depth * 0.0014);
+            const screenY = toast.y - toast.flightHeight * 0.45;
+
+            const butter = levelLayouts[level - 1].butter || [];
+            for (const block of butter) {
+              // A high, lofted slice clears the low butter pads instead of being unfairly blocked.
+              if (toast.flightHeight > 12) continue;
+              const collision = circleRectCollision(toast, block);
+              if (!collision) continue;
+              toast.x += collision.nx * (collision.penetration + 0.1);
+              toast.y += collision.ny * (collision.penetration + 0.1);
+              const approachSpeed = toast.vx * collision.nx + toast.vy * collision.ny;
+              if (approachSpeed < 0) {
+                toast.vx -= 1.3 * approachSpeed * collision.nx;
+                toast.vy -= 1.3 * approachSpeed * collision.ny;
+                toast.vx += 42;
+                addMessage(block.x + block.w / 2, block.y - 14, "Slipped!", "#bf8241");
+                burst(toast.x, toast.y, "#ffe08a", 5);
+              }
+              break;
+            }
+
+            for (const target of targets) {
+              if (!target.fed && Math.hypot(toast.x - target.x, screenY - target.y) < toast.r * perspective + 28) {
+                feed(target);
+                toast.alive = false;
+                break;
+              }
+            }
+
+            if (toast.y + toast.r >= groundY && toast.alive) {
+              toast.y = groundY - toast.r;
+              if (toast.bounces === 0 && Math.abs(toast.vy) > 85) {
+                toast.vy = -Math.abs(toast.vy) * 0.22;
+                toast.vx *= 0.66;
+                toast.bounces++;
+              } else {
+                toast.alive = false;
+              }
+              if (!toast.alive) {
+                scorch.push({ x: toast.x, y: groundY - 2, size: 12 + Math.random() * 10 });
+                burst(toast.x, groundY - 5, "#76533a", 7);
+              }
+            }
+            if (toast.x > W + 50 || toast.x < -50 || toast.y > H + 50) toast.alive = false;
+          }
+          if (toast && !toast.alive && phase === "playing") {
+            toast = null;
+            nextShotTimer = 0.65;
+          }
+        }
+
+        if (nextShotTimer > 0) {
+          nextShotTimer -= dt;
+          if (nextShotTimer <= 0 && phase === "playing" && !toast) {
+            if (shotsLeft > 0) aimPosition = { x: anchor.x, y: anchor.y };
+            else {
+              phase = "overlay";
+              showOverlay("😵‍💫", "Out of toast!", "Those plates are still hungry. Give it another go!", "Try again", () => { score = scoreAtLevelStart; startLevel(level); });
+            }
+          }
+        }
+
+        particles = particles.filter(p => (p.life -= dt) > 0);
+        for (const p of particles) {
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt;
+        }
+        messages = messages.filter(m => (m.life -= dt) > 0);
+      }
+
+      function roundedRect(x, y, w, h, r, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+        ctx.fill();
+      }
+
+      function drawBackground() {
+        ctx.fillStyle = "#f6e8d2";
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#e8d4b8";
+        ctx.fillRect(0, 0, W, 185);
+        ctx.fillStyle = "#698d83";
+        ctx.fillRect(0, 0, W, 35);
+        for (let x = 25; x < W; x += 174) {
+          roundedRect(x, 45, 154, 89, 8, "#f5c984");
+          ctx.fillStyle = "#dcae70";
+          ctx.fillRect(x + 5, 128, 144, 5);
+          ctx.fillStyle = "#fff1d2";
+          ctx.beginPath(); ctx.arc(x + 77, 89, 4, 0, Math.PI * 2); ctx.fill();
+        }
+        // The counter recedes toward the kitchen wall so the centered launch reads as a forward throw.
+        ctx.fillStyle = "#c98659";
+        ctx.beginPath(); ctx.moveTo(0, 181); ctx.lineTo(W, 181); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#edc28f";
+        ctx.beginPath(); ctx.moveTo(0, 181); ctx.lineTo(W, 181); ctx.lineTo(W, 197); ctx.lineTo(0, 197); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#ad704c";
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= 8; i++) {
+          const x = i * 120;
+          ctx.beginPath(); ctx.moveTo(480 + (x - 480) * 0.18, 198); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (let y = 247; y < H; y += 52) {
+          const t = (y - 198) / (H - 198);
+          const half = 86 + t * 394;
+          ctx.beginPath(); ctx.moveTo(480 - half, y); ctx.lineTo(480 + half, y); ctx.stroke();
+        }
+        ctx.strokeStyle = "#fff1d255";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(480, 202); ctx.lineTo(480, groundY); ctx.stroke();
+        ctx.fillStyle = "#986545";
+        ctx.fillRect(0, groundY, W, 8);
+      }
+
+      function drawToaster() {
+        const style = shopCatalog.find(item => item.id === savedGame.equipped.toaster) || shopCatalog[0];
+        ctx.fillStyle = "#68462f55";
+        ctx.beginPath(); ctx.ellipse(anchor.x, 464, 97, 13, 0, 0, Math.PI * 2); ctx.fill();
+        roundedRect(anchor.x - 76, 424, 152, 42, 16, style.color);
+        roundedRect(anchor.x - 65, 414, 130, 28, 12, style.trim);
+        roundedRect(anchor.x - 54, 411, 108, 24, 10, "#49382e");
+        roundedRect(anchor.x - 42, 415, 84, 10, 5, "#1e2524");
+        roundedRect(anchor.x - 59, 443, 12, 15, 5, "#f2ae77");
+        ctx.fillStyle = "#f3c188";
+        ctx.beginPath(); ctx.arc(anchor.x + 59, 447, 5, 0, Math.PI * 2); ctx.fill();
+        roundedRect(anchor.x - 50, 461, 18, 7, 3, "#654b3f");
+        roundedRect(anchor.x + 32, 461, 18, 7, 3, "#654b3f");
+        ctx.fillStyle = "#fff2dd"; ctx.font = "bold 11px Trebuchet MS"; ctx.textAlign = "center";
+        ctx.fillText("POP!", anchor.x, 454);
+        ctx.textAlign = "left";
+      }
+
+      function drawToast(x, y, angle = 0, size = 1) {
+        ctx.save();
+        ctx.translate(x, y); ctx.rotate(angle);
+        const flying = size > 1;
+        const tilt = flying ? 0.35 + Math.abs(Math.cos(angle * 2.4)) * 0.65 : 1;
+        ctx.scale(size, size * tilt);
+        if (flying) {
+          ctx.fillStyle = "#694a373d";
+          ctx.beginPath(); ctx.ellipse(4, 23, 23, 9, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        roundedRect(-20, -17, 40, 34, 13, "#a95d39");
+        roundedRect(-16, -13, 32, 26, 10, "#f4bf68");
+        ctx.fillStyle = "#d98948";
+        ctx.beginPath(); ctx.ellipse(-4, -2, 5, 3, -0.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(7, 5, 4, 2.5, 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffe09a";
+        ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawPlate(target) {
+        const x = target.x, y = target.y;
+        const style = shopCatalog.find(item => item.id === savedGame.equipped.plate) || shopCatalog[4];
+        ctx.save();
+        ctx.fillStyle = "#68462f44";
+        ctx.beginPath(); ctx.ellipse(x + 8, y + 24, 38, 12, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = style.color;
+        ctx.beginPath(); ctx.ellipse(x, y + 5, 38, 25, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = style.trim; ctx.lineWidth = 4; ctx.stroke();
+        ctx.fillStyle = target.fed ? "#f7e6bd" : "#eef6e9";
+        ctx.beginPath(); ctx.ellipse(x, y + 5, 29, 18, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = style.trim; ctx.lineWidth = 1.5; ctx.stroke();
+        if (target.fed) {
+          ctx.font = "17px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(target.food, x, y - 5);
+        }
+        ctx.fillStyle = "#59483a";
+        const faceY = target.fed ? y + 13 : y + 2;
+        ctx.beginPath(); ctx.arc(x - 9, faceY, 2.6, 0, Math.PI * 2); ctx.arc(x + 9, faceY, 2.6, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#59483a"; ctx.lineWidth = 2.5; ctx.lineCap = "round";
+        ctx.beginPath();
+        if (target.fed) ctx.arc(x, y + 15, 5, 0.15, Math.PI - 0.15);
+        else ctx.arc(x, y + 13, 6, Math.PI + 0.2, Math.PI * 2 - 0.2);
+        ctx.stroke();
+        if (target.fed) {
+          ctx.fillStyle = "#ef8c83";
+          ctx.beginPath(); ctx.arc(x - 18, y + 17, 3, 0, Math.PI * 2); ctx.arc(x + 18, y + 17, 3, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function draw() {
+        drawBackground();
+        drawToaster();
+        const butter = levelLayouts[level - 1].butter || [];
+        for (const block of butter) {
+          ctx.save();
+          ctx.translate(block.x + block.w / 2, block.y + block.h / 2);
+          ctx.rotate(-0.035);
+          roundedRect(-block.w / 2, -block.h / 2, block.w, block.h, 8, "#e9b64d");
+          ctx.fillStyle = "#fff0a5";
+          for (let i = -2; i <= 2; i++) {
+            ctx.beginPath(); ctx.arc(i * 16, -1, 2, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+        for (const target of targets) drawPlate(target);
+
+        for (const mark of scorch) {
+          ctx.fillStyle = "#694a3780";
+          ctx.beginPath(); ctx.ellipse(mark.x, mark.y, mark.size, 4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#4e392b";
+          ctx.beginPath(); ctx.arc(mark.x - 4, mark.y - 1, 2, 0, Math.PI * 2); ctx.arc(mark.x + 5, mark.y, 1.5, 0, Math.PI * 2); ctx.fill();
+        }
+
+        if (!toast && shotsLeft > 0 && phase === "playing") {
+          if (dragging) {
+            const dx = aimPosition.x - anchor.x, dy = aimPosition.y - anchor.y;
+            const distance = Math.hypot(dx, dy);
+            const speed = 500 + distance * 3.2;
+            const vx = distance ? dx / distance * speed : 0;
+            const vy = distance ? dy / distance * speed : 0;
+            const liftVelocity = distance ? Math.max(120, -dy / distance * 360) : 0;
+            for (let i = 1; i <= 26; i++) {
+              const t = i * 0.055;
+              const height = Math.max(0, liftVelocity * t - 0.5 * 860 * t * t);
+              const x = anchor.x + vx * t, y = anchor.y + vy * t + 0.5 * gravity * t * t - height * 0.45;
+              if (y > groundY || x > W) break;
+              ctx.globalAlpha = 1 - i / 31;
+              ctx.fillStyle = "#fffdf3";
+              ctx.beginPath(); ctx.arc(x, y, Math.max(1.7, 4 - i * 0.08), 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = "#fffdf3"; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(aimPosition.x, aimPosition.y, 10, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(aimPosition.x - 15, aimPosition.y); ctx.lineTo(aimPosition.x + 15, aimPosition.y); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(aimPosition.x, aimPosition.y - 15); ctx.lineTo(aimPosition.x, aimPosition.y + 15); ctx.stroke();
+          }
+          drawToast(anchor.x, anchor.y, 0);
+        } else if (toast) {
+          const perspective = Math.max(0.58, 1 - toast.depth * 0.0014);
+          const screenY = toast.y - toast.flightHeight * 0.45;
+          ctx.save();
+          ctx.globalAlpha = 0.45;
+          ctx.strokeStyle = "#fff9e6";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(toast.x - toast.vx * 0.035, screenY - toast.vy * 0.018);
+          ctx.lineTo(toast.x - toast.vx * 0.012, screenY - toast.vy * 0.006);
+          ctx.stroke();
+          ctx.restore();
+          drawToast(toast.x, screenY, toast.angle, perspective);
+        }
+
+        for (const p of particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        for (const m of messages) {
+          ctx.globalAlpha = Math.min(1, m.life * 2);
+          ctx.fillStyle = m.color; ctx.font = "bold 22px Trebuchet MS"; ctx.textAlign = "center";
+          ctx.fillText(m.text, m.x, m.y - (1.05 - m.life) * 32);
+        }
+        ctx.globalAlpha = 1; ctx.textAlign = "left";
+      }
+
+      function frame(time) {
+        const dt = Math.min((time - lastTime) / 1000 || 0, 0.033);
+        lastTime = time;
+        if (phase === "playing") step(dt);
+        draw();
+        requestAnimationFrame(frame);
+      }
+
+      showOverlay("🍞", "Ready, set, toast!", "Drag from the toaster toward a plate. Aim higher to loft your toast over butter, then feed all three hungry plates!", "Let’s launch!", () => startLevel(1));
+      updateHUD();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
